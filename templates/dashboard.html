@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Child Health Monitor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #6B9BD1;
+            --secondary-color: #FFB6C1;
+            --success-color: #90EE90;
+            --warning-color: #FFD700;
+            --danger-color: #FF6B6B;
+            --bg-light: #F0F8FF;
+            --bg-dark: #1a1a2e;
+            --text-light: #333;
+            --text-dark: #f5f5f5;
+            --card-light: #ffffff;
+            --card-dark: #16213e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-light) 0%, #E6F3FF 100%);
+            color: var(--text-light);
+            transition: all 0.3s ease;
+            animation: fadeIn 0.8s ease;
+        }
+
+        body.dark-mode {
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #0f3460 100%);
+            color: var(--text-dark);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Header */
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            animation: slideDown 0.6s ease;
+        }
+
+        body.dark-mode .header {
+            background: rgba(22, 33, 62, 0.95);
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .bear-logo {
+            width: 60px;
+            height: 60px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .site-title {
+            font-size: 1.8rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .connection-status {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .connection-status.connected {
+            background: var(--success-color);
+            color: #006400;
+        }
+
+        .connection-status.disconnected {
+            background: var(--danger-color);
+            color: #fff;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .theme-toggle {
+            background: var(--primary-color);
+            border: none;
+            color: white;
+            padding: 0.6rem 1.2rem;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 2rem;
+        }
+
+        /* Sensor Grid */
+        .sensors-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            animation: fadeInUp 0.8s ease 0.2s both;
+        }
+
+        @keyframes fadeInUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(30px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+
+        .sensor-card {
+            background: var(--card-light);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        body.dark-mode .sensor-card {
+            background: var(--card-dark);
+        }
+
+        .sensor-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .sensor-card.alert {
+            animation: shake 0.5s ease;
+            border: 2px solid var(--danger-color);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .sensor-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .sensor-name {
+            font-size: 1rem;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        body.dark-mode .sensor-name {
+            color: #aaa;
+        }
+
+        .sensor-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            animation: scaleIn 0.5s ease;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .sensor-unit {
+            font-size: 1.2rem;
+            color: #999;
+        }
+
+        .sensor-status {
+            margin-top: 1rem;
+            padding: 0.5rem;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .status-normal {
+            background: var(--success-color);
+            color: #006400;
+        }
+
+        .status-warning {
+            background: var(--warning-color);
+            color: #8B4513;
+        }
+
+        .status-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        /* Activity Panel */
+        .activity-panel {
+            background: var(--card-light);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            animation: fadeInRight 0.8s ease 0.3s both;
+            position: sticky;
+            top: 100px;
+            max-height: calc(100vh - 120px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        body.dark-mode .activity-panel {
+            background: var(--card-dark);
+        }
+
+        @keyframes fadeInRight {
+            from { 
+                opacity: 0; 
+                transform: translateX(30px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateX(0); 
+            }
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #eee;
+        }
+
+        body.dark-mode .panel-header {
+            border-bottom-color: #333;
+        }
+
+        .panel-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        .activity-list {
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary-color) transparent;
+        }
+
+        .activity-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .activity-list::-webkit-scrollbar-thumb {
+            background: var(--primary-color);
+            border-radius: 3px;
+        }
+
+        .activity-item {
+            padding: 1rem;
+            margin-bottom: 0.8rem;
+            border-radius: 12px;
+            border-left: 4px solid var(--primary-color);
+            background: rgba(107, 155, 209, 0.1);
+            animation: slideInLeft 0.4s ease;
+        }
+
+        @keyframes slideInLeft {
+            from { 
+                opacity: 0; 
+                transform: translateX(-20px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateX(0); 
+            }
+        }
+
+        .activity-item.alert-activity {
+            border-left-color: var(--danger-color);
+            background: rgba(255, 107, 107, 0.1);
+        }
+
+        .activity-item.success-activity {
+            border-left-color: var(--success-color);
+            background: rgba(144, 238, 144, 0.1);
+        }
+
+        .activity-icon {
+            font-size: 1.2rem;
+            margin-right: 0.5rem;
+        }
+
+        .activity-message {
+            font-size: 0.95rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .activity-time {
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        .filter-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .filter-btn {
+            flex: 1;
+            padding: 0.5rem;
+            border: none;
+            border-radius: 8px;
+            background: #eee;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+        }
+
+        body.dark-mode .filter-btn {
+            background: #333;
+            color: #fff;
+        }
+
+        .filter-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .filter-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* Charts Section */
+        .charts-section {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+            animation: fadeInUp 0.8s ease 0.4s both;
+        }
+
+        .chart-container {
+            background: var(--card-light);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        body.dark-mode .chart-container {
+            background: var(--card-dark);
+        }
+
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        /* Loading Spinner */
+        .loading-spinner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 9999;
+        }
+
+        .spinner-bear {
+            width: 80px;
+            height: 80px;
+            animation: spin 2s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); }
+        }
+
+        /* Notification Toast */
+        .notification-toast {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            z-index: 9999;
+            animation: slideInRight 0.5s ease;
+            max-width: 350px;
+        }
+
+        @keyframes slideInRight {
+            from { 
+                transform: translateX(400px); 
+                opacity: 0; 
+            }
+            to { 
+                transform: translateX(0); 
+                opacity: 1; 
+            }
+        }
+
+        .notification-toast.alert {
+            border-left: 5px solid var(--danger-color);
+        }
+
+        .notification-toast.success {
+            border-left: 5px solid var(--success-color);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .activity-panel {
+                position: relative;
+                top: 0;
+                max-height: 500px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            .sensors-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo-container">
+            <svg class="bear-logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <!-- Baby Bear SVG -->
+                <circle cx="50" cy="50" r="35" fill="#FFB6C1"/>
+                <circle cx="35" cy="35" r="12" fill="#FFB6C1"/>
+                <circle cx="65" cy="35" r="12" fill="#FFB6C1"/>
+                <circle cx="42" cy="45" r="3" fill="#333"/>
+                <circle cx="58" cy="45" r="3" fill="#333"/>
+                <path d="M 45 55 Q 50 60 55 55" stroke="#333" stroke-width="2" fill="none"/>
+                <circle cx="35" cy="48" r="5" fill="#FF69B4" opacity="0.6"/>
+                <circle cx="65" cy="48" r="5" fill="#FF69B4" opacity="0.6"/>
+            </svg>
+            <h1 class="site-title">Child Health Monitor</h1>
+        </div>
+        <div class="header-controls">
+            <div class="connection-status connected" id="connectionStatus">
+                <span class="status-dot"></span>
+                <span id="statusText">Connected</span>
+            </div>
+            <button class="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Sensors Grid -->
+        <div class="sensors-grid">
+            <!-- Pulse Sensor -->
+            <div class="sensor-card" id="pulseCard">
+                <div class="sensor-icon">❤️</div>
+                <div class="sensor-name">Pulse Rate</div>
+                <div class="sensor-value">
+                    <span id="pulseValue">--</span>
+                    <span class="sensor-unit">BPM</span>
+                </div>
+                <div class="sensor-status status-normal" id="pulseStatus">Normal</div>
+            </div>
+
+            <!-- Temperature Sensor -->
+            <div class="sensor-card" id="tempCard">
+                <div class="sensor-icon">🌡️</div>
+                <div class="sensor-name">Body Temperature</div>
+                <div class="sensor-value">
+                    <span id="tempValue">--</span>
+                    <span class="sensor-unit">°C</span>
+                </div>
+                <div class="sensor-status status-normal" id="tempStatus">Normal</div>
+            </div>
+
+            <!-- Soil Moisture Sensor -->
+            <div class="sensor-card" id="moistureCard">
+                <div class="sensor-icon">💧</div>
+                <div class="sensor-name">Room Humidity</div>
+                <div class="sensor-value">
+                    <span id="moistureValue">--</span>
+                    <span class="sensor-unit">%</span>
+                </div>
+                <div class="sensor-status status-normal" id="moistureStatus">Normal</div>
+            </div>
+
+            <!-- Motion Sensor -->
+            <div class="sensor-card" id="motionCard">
+                <div class="sensor-icon">👶</div>
+                <div class="sensor-name">Child Activity</div>
+                <div class="sensor-value">
+                    <span id="motionValue">No Motion</span>
+                </div>
+                <div class="sensor-status status-normal" id="motionStatus">Quiet</div>
+            </div>
+
+            <!-- Ambient Temperature -->
+            <div class="sensor-card" id="ambientCard">
+                <div class="sensor-icon">🏠</div>
+                <div class="sensor-name">Room Temperature</div>
+                <div class="sensor-value">
+                    <span id="ambientValue">--</span>
+                    <span class="sensor-unit">°C</span>
+                </div>
+                <div class="sensor-status status-normal" id="ambientStatus">Comfortable</div>
+            </div>
+        </div>
+
+        <!-- Activity Panel -->
+        <div class="activity-panel">
+            <div class="panel-header">
+                <h2 class="panel-title">📋 Recent Activity</h2>
+            </div>
+            <div class="filter-buttons">
+                <button class="filter-btn active" onclick="filterActivity('all')">All</button>
+                <button class="filter-btn" onclick="filterActivity('alerts')">Alerts</button>
+                <button class="filter-btn" onclick="filterActivity('normal')">Normal</button>
+            </div>
+            <div class="activity-list" id="activityList">
+                <div class="activity-item success-activity">
+                    <div class="activity-icon">✅</div>
+                    <div class="activity-message">System initialized successfully</div>
+                    <div class="activity-time">Just now</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section">
+            <div class="chart-container">
+                <h3 class="chart-title">Temperature Trends</h3>
+                <canvas id="tempChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <h3 class="chart-title">Humidity Trends</h3>
+                <canvas id="moistureChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_URL = '/api/latest';
+        const UPDATE_INTERVAL = 3000; // 3 seconds
+        let isDarkMode = false;
+        let currentFilter = 'all';
+        let activities = [];
+
+        // Thresholds (matching ESP32 and Flask)
+        const thresholds = {
+            pulse_max: 100,
+            soil_min: 30,
+            temp_max: 38.0
+        };
+
+        // Chart setup
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: true,
+            animation: {
+                duration: 750,
+                easing: 'easeInOutQuart'
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        };
+
+        const tempChartCtx = document.getElementById('tempChart').getContext('2d');
+        const moistureChartCtx = document.getElementById('moistureChart').getContext('2d');
+
+        const tempChart = new Chart(tempChartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Temperature (°C)',
+                    data: [],
+                    borderColor: '#FF6B6B',
+                    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: chartOptions
+        });
+
+        const moistureChart = new Chart(moistureChartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Humidity (%)',
+                    data: [],
+                    borderColor: '#6B9BD1',
+                    backgroundColor: 'rgba(107, 155, 209, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: chartOptions
+        });
+
+        // Theme Toggle
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('dark-mode');
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = isDarkMode ? '☀️ Light Mode' : '🌙 Dark Mode';
+        }
+
+        // Add Activity
+        function addActivity(icon, message, type = 'normal') {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString();
+            
+            const activity = {
+                icon,
+                message,
+                time: timeStr,
+                type,
+                timestamp: now
+            };
+            
+            activities.unshift(activity);
+            if (activities.length > 30) activities.pop();
+            
+            renderActivities();
+        }
+
+        // Render Activities
+        function renderActivities() {
+            const list = document.getElementById('activityList');
+            const filtered = activities.filter(a => {
+                if (currentFilter === 'all') return true;
+                if (currentFilter === 'alerts') return a.type === 'alert';
+                if (currentFilter === 'normal') return a.type !== 'alert';
+                return true;
+            });
+            
+            list.innerHTML = filtered.map(a => `
+                <div class="activity-item ${a.type === 'alert' ? 'alert-activity' : 'success-activity'}">
+                    <div class="activity-icon">${a.icon}</div>
+                    <div class="activity-message">${a.message}</div>
+                    <div class="activity-time">${a.time}</div>
+                </div>
+            `).join('');
+        }
+
+        // Filter Activity
+        function filterActivity(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            renderActivities();
+        }
+
+        // Update Sensor Card
+        function updateSensorCard(cardId, value, unit, statusId, threshold, comparator = '>') {
+            const valueEl = document.getElementById(value);
+            const statusEl = document.getElementById(statusId);
+            const card = document.getElementById(cardId);
+            
+            if (!valueEl) return;
+            
+            const numValue = parseFloat(valueEl.textContent);
+            let isAlert = false;
+            
+            if (comparator === '>') {
+                isAlert = numValue > threshold;
+            } else if (comparator === '<') {
+                isAlert = numValue < threshold;
+            }
+            
+            card.classList.remove('alert');
+            statusEl.classList.remove('status-normal', 'status-warning', 'status-danger');
+            
+            if (isAlert) {
+                card.classList.add('alert');
+                statusEl.classList.add('status-danger');
+                statusEl.textContent = 'Alert!';
+            } else {
+                statusEl.classList.add('status-normal');
+                statusEl.textContent = 'Normal';
+            }
+        }
+
+        // Update Charts
+        function updateChart(chart, value, label) {
+            if (chart.data.labels.length > 20) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            
+            chart.data.labels.push(label);
+            chart.data.datasets[0].data.push(value);
+            chart.update('none'); // Smooth update
+        }
+
+        // Fetch Sensor Data
+        async function fetchSensorData() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                if (data && data.timestamp !== null) {
+                    // Update connection status
+                    document.getElementById('connectionStatus').className = 'connection-status connected';
+                    document.getElementById('statusText').textContent = 'Connected';
+                    
+                    // Update values
+                    document.getElementById('pulseValue').textContent = data.pulse || '--';
+                    document.getElementById('tempValue').textContent = data.object_temp?.toFixed(1) || '--';
+                    document.getElementById('moistureValue').textContent = data.soil_moisture || '--';
+                    document.getElementById('ambientValue').textContent = data.ambient_temp?.toFixed(1) || '--';
+                    document.getElementById('motionValue').textContent = data.motion ? 'Active!' : 'Quiet';
+                    
+                    // Check thresholds and add activities
+                    if (data.pulse > thresholds.pulse_max) {
+                        addActivity('⚠️', `Alert: High pulse detected (${data.pulse} BPM)`, 'alert');
+                        showNotification(`High pulse: ${data.pulse} BPM`, 'alert');
+                    }
+                    
+                    if (data.soil_moisture < thresholds.soil_min) {
+                        addActivity('⚠️', `Alert: Low humidity (${data.soil_moisture}%)`, 'alert');
+                        showNotification(`Low humidity: ${data.soil_moisture}%`, 'alert');
+                    }
+                    
+                    if (data.object_temp > thresholds.temp_max) {
+                        addActivity('⚠️', `Alert: High temperature (${data.object_temp.toFixed(1)}°C)`, 'alert');
+                        showNotification(`High temperature: ${data.object_temp.toFixed(1)}°C`, 'alert');
+                    }
+                    
+                    if (data.motion) {
+                        addActivity('👶', 'Child activity detected', 'normal');
+                    }
+                    
+                    // Update status
+                    updateSensorCard('pulseCard', 'pulseValue', 'BPM', 'pulseStatus', thresholds.pulse_max);
+                    updateSensorCard('moistureCard', 'moistureValue', '%', 'moistureStatus', thresholds.soil_min, '<');
+                    updateSensorCard('tempCard', 'tempValue', '°C', 'tempStatus', thresholds.temp_max);
+                    
+                    // Update charts
+                    const timeLabel = new Date().toLocaleTimeString();
+                    if (data.object_temp) updateChart(tempChart, data.object_temp, timeLabel);
+                    if (data.soil_moisture) updateChart(moistureChart, data.soil_moisture, timeLabel);
+                    
+                } else {
+                    document.getElementById('connectionStatus').className = 'connection-status disconnected';
+                    document.getElementById('statusText').textContent = 'Waiting for data...';
+                }
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('connectionStatus').className = 'connection-status disconnected';
+                document.getElementById('statusText').textContent = 'Disconnected';
+            }
+        }
+
+        // Show Notification
+        function showNotification(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `notification-toast ${type}`;
+            toast.innerHTML = `
+                <strong>${type === 'alert' ? '⚠️ Alert!' : '✅ Success'}</strong>
+                <p>${message}</p>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideInRight 0.5s ease reverse';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // Initialize
+        addActivity('✅', 'Child Health Monitor initialized', 'success');
+        fetchSensorData();
+        setInterval(fetchSensorData, UPDATE_INTERVAL);
+    </script>
+</body>
+</html>
